@@ -96,6 +96,17 @@ cutout_tolerance:
   exact: 0
   full: 100
 
+# 深色底抠图：背景色与容差组合，容差内仍只判背景
+cutout_dark_bg:
+  bg_color: "#1E1E28"
+  exact: 0
+  near: 20
+
+# 模板不存在时的校验顺序：先判模板，槽位数不参与判断
+missing_template:
+  template_id: "grid_3x3"
+  slots: 4
+
 # 导出质量两端：1 为最低质量，100 为最高质量
 export_quality:
   lowest: 1

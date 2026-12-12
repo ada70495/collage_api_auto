@@ -131,6 +131,10 @@ def build_demo_images():
     draw.ellipse((120, 70, 280, 230), fill=(214, 69, 69))
     imgs["img_demo_shape"] = {"image": shape, "name": "白底红圆", "format": "PNG"}
 
+    dark = Image.new("RGB", (400, 300), (30, 30, 40))
+    ImageDraw.Draw(dark).rectangle((120, 80, 280, 220), fill=(230, 176, 64))
+    imgs["img_demo_dark"] = {"image": dark, "name": "深色底方块", "format": "PNG"}
+
     alpha = Image.new("RGBA", (200, 200), (0, 0, 0, 0))
     ImageDraw.Draw(alpha).rectangle((50, 50, 150, 150), fill=(60, 120, 220, 255))
     imgs["img_demo_alpha"] = {"image": alpha, "name": "透明底方块", "format": "PNG"}

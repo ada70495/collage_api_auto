@@ -4,7 +4,7 @@
 技术栈：Python 3.13 + requests + pytest + PyYAML + Pillow + Allure + loguru，被测服务用 Flask + Pillow 起在本地。
 
 被测服务是仓库里的一个 Flask 应用（`mock_server/app.py`），13 个业务接口。图片处理是真的跑 Pillow，接口返回 PNG 的 base64；
-测试侧同样用 Pillow 解码产物，校验尺寸、像素、透明度、通道与格式，而不是只看业务码。当前 56 条用例。
+测试侧同样用 Pillow 解码产物，校验尺寸、像素、透明度、通道与格式，而不是只看业务码。当前 58 条用例。
 
 ## 环境要求
 
@@ -73,7 +73,7 @@ pytest testcases/test_edit.py -k 抠图
 正常输出结尾：
 
 ```
-============================= 56 passed in 1.52s =============================
+============================= 58 passed in 1.38s =============================
 ```
 
 服务单独起时先确认它活着：
@@ -120,7 +120,7 @@ testcases/test_edit.py::test_cutout_removes_background
 
 ## 内置素材
 
-`/__admin/reset` 会重建 5 张固定素材，用例直接用这些 id，不依赖上传用例的执行顺序：
+`/__admin/reset` 会重建 6 张固定素材，用例直接用这些 id，不依赖上传用例的执行顺序：
 
 | image_id | 尺寸 | 内容 | 用途 |
 | --- | --- | --- | --- |
@@ -128,6 +128,7 @@ testcases/test_edit.py::test_cutout_removes_background
 | `img_demo_2` | 400×300 | 蓝白渐变 RGB | 拼图 |
 | `img_demo_3` | 300×400 | 纯绿竖图 RGB | 四宫格（验 cell 取最大边） |
 | `img_demo_shape` | 400×300 | 白底 + 正中红圆 | 抠图（背景去除、主体保留） |
+| `img_demo_dark` | 400×300 | 深色底 + 正中橙黄方块 | 抠图（非白背景色与容差） |
 | `img_demo_alpha` | 200×200 | 透明底蓝色方块 | 抠图产物、背景合成、导出 JPG 转 RGB |
 
 ## 用例清单
@@ -135,7 +136,7 @@ testcases/test_edit.py::test_cutout_removes_background
 | 用例类 | 条数 | 覆盖点 |
 | --- | --- | --- |
 | `TestImageUpload` | 6 | PNG/JPG 上传、格式不在白名单、空内容、非法 base64、单边像素超限 |
-| `TestCutout` | 4 | 去背景（透明占比 + 主体像素不透明）、容差 0 与 100 两端、容差越界、图片不存在 |
+| `TestCutout` | 5 | 去背景（透明占比 + 主体像素不透明）、容差 0 与 100 两端、深色底按背景色抠除、容差越界、图片不存在 |
 | `TestFilter` | 6 | 五种滤镜逐个验证（灰度额外断言 R=G=B）、非法滤镜 |
 | `TestAdjust` | 7 | 亮度提升前后平均亮度对比、参数 0/200 边界与越界、非整数、三项全空 |
 | `TestBlur` | 4 | 半径 0 两次输出一致、半径 50 上限、51 越界 |
@@ -143,10 +144,10 @@ testcases/test_edit.py::test_cutout_removes_background
 | `TestBorder` | 4 | 宽度 10 时尺寸外扩 20、宽度 1/50 边界、0 非法 |
 | `TestBackground` | 2 | 透明图合成纯色（四角为底色、主体保留原色）、非法色值 |
 | `TestAsset` | 2 | 模板数量与槽位、贴纸数量 |
-| `TestCompose` | 9 | 横向两格、带间距、横向三格、四宫格（cell 取最大边）、数量不匹配、模板不存在、间距 0/20/21 |
+| `TestCompose` | 10 | 横向两格、带间距、横向三格、四宫格（cell 取最大边）、数量不匹配、模板不存在、模板校验先于槽位、间距 0/20/21 |
 | `TestExport` | 5 | 导出 PNG 保留 RGBA、透明图导出 JPG 转 RGB、非法格式、质量越界、质量 1 与 100 的产物体积对比 |
 
-合计 54 条。
+合计 58 条。
 
 ## 产物怎么校验
 

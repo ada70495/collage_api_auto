@@ -26,6 +26,7 @@ with open(os.path.join(DATA_DIR, "collage_data.yaml"), "r", encoding="utf-8") as
 DEMO_1 = "img_demo_1"        # 400x300 纯红
 DEMO_SHAPE = "img_demo_shape"  # 400x300 白底红圆
 DEMO_ALPHA = "img_demo_alpha"  # 200x200 透明底方块
+DEMO_DARK = "img_demo_dark"  # 400x300 深色底方块
 
 
 @allure.feature("拼图工作台")
@@ -74,6 +75,25 @@ class TestCutout:
         a = AssertHandler()
         a.eq(body["code"], 400, "业务码")
         a.contains(body["msg"], "0-100", "错误提示")
+        a.finish()
+
+    @allure.story("深色底图按背景色抠除")
+    def test_cutout_dark_background(self, api):
+        """深色底图传对应背景色，容差 0 与 20 都只删背景，主体像素保持不透明"""
+        cfg = DATA["cutout_dark_bg"]
+        exact = api.cutout(
+            DEMO_DARK, bg_color=cfg["bg_color"], tolerance=cfg["exact"]
+        ).json()
+        near = api.cutout(DEMO_DARK, bg_color=cfg["bg_color"], tolerance=cfg["near"]).json()
+
+        a = AssertHandler()
+        a.eq(exact["code"], 200, "容差 0 业务码")
+        a.eq(near["code"], 200, "容差 20 业务码")
+        a.eq(pixel_at(exact["data"]["base64"], 0, 0)[3], 0, "深色底像素应透明")
+        a.eq(pixel_at(near["data"]["base64"], 0, 0)[3], 0, "容差 20 内背景同样透明")
+        a.eq(pixel_at(exact["data"]["base64"], 200, 150)[3], 255, "主体像素保持不透明")
+        a.eq(pixel_at(near["data"]["base64"], 200, 150)[3], 255, "主体不受容差影响")
+        a.eq(alpha_ratio(exact["data"]["base64"]) < 1.0, True, "输出仍保留主体")
         a.finish()
 
     @allure.story("图片不存在返回 404")

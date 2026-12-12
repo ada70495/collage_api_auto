@@ -110,6 +110,19 @@ class TestCompose:
         a.contains(body["msg"], "模板不存在", "错误提示")
         a.finish()
 
+    @allure.story("模板校验先于槽位校验")
+    def test_compose_template_checked_before_slots(self, api):
+        """模板不存在时直接返回 404，错误提示不涉及槽位数量"""
+        cfg = DATA["missing_template"]
+        ids = [DEMO_1, DEMO_2, DEMO_3, DEMO_SHAPE][: cfg["slots"]]
+        body = api.compose(cfg["template_id"], ids).json()
+
+        a = AssertHandler()
+        a.eq(body["code"], 404, "业务码")
+        a.contains(body["msg"], "模板不存在", "错误提示")
+        a.eq("需要" in body["msg"], False, "提示里不应出现槽位数量")
+        a.finish()
+
     @allure.story("拼图间距边界")
     @pytest.mark.parametrize("case", DATA["gap_cases"], ids=lambda c: c["case_name"])
     def test_compose_gap_boundary(self, api, case):
