@@ -24,6 +24,15 @@ def make_shape_image(width=400, height=300, bg=(255, 255, 255), fill=(214, 69, 6
     return to_base64(img, "PNG")
 
 
+def make_band_image(width=300, height=400, top=(220, 60, 60), bottom=(60, 110, 220), fmt="PNG") -> str:
+    """上下两段不同颜色的竖图，用来看裁剪后保留的是原图哪一段"""
+    from PIL import ImageDraw
+
+    img = Image.new("RGB", (width, height), top)
+    ImageDraw.Draw(img).rectangle((0, height // 2, width, height), fill=bottom)
+    return to_base64(img, fmt)
+
+
 def to_base64(img, fmt="PNG") -> str:
     buf = io.BytesIO()
     img.save(buf, format=fmt)

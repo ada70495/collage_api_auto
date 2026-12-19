@@ -111,3 +111,19 @@ missing_template:
 export_quality:
   lowest: 1
   highest: 100
+
+# 四宫格混排：竖图与横图同格，方格边长取最大边，竖图按 cover 居中裁剪
+grid_mixed_ratio:
+  template_id: "grid_2x2"
+  gap: 0
+  band:
+    width: 300
+    height: 400
+    top: [220, 60, 60]
+    bottom: [60, 110, 220]
+
+# 导出格式对照：同一张图导 PNG 与 JPG，尺寸应一致
+export_size_parity:
+  image_id: "img_demo_1"
+  expected: [400, 300]
+  formats: ["png", "jpg"]

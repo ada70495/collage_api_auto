@@ -6,7 +6,7 @@ import pytest
 import yaml
 
 from common.assert_handler import AssertHandler
-from common.image_lib import image_size, make_image
+from common.image_lib import image_size, make_band_image, make_image, pixel_at
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 
@@ -123,6 +123,36 @@ class TestCompose:
         a.eq("需要" in body["msg"], False, "提示里不应出现槽位数量")
         a.finish()
 
+    @allure.story("四宫格混排竖图的裁剪位置")
+    def test_compose_grid_mixed_ratio_crop(self, api):
+        """竖图 300x400 按 cover 缩到 400 方格后上下各省 67 行，产物里仍是原图的上红下蓝"""
+        cfg = DATA["grid_mixed_ratio"]
+        band = cfg["band"]
+        band_id = api.upload(
+            "mixed-ratio",
+            make_band_image(
+                band["width"], band["height"], tuple(band["top"]), tuple(band["bottom"])
+            ),
+            "png",
+        ).json()["data"]["image_id"]
+
+        body = api.compose(
+            cfg["template_id"], [DEMO_1, band_id, DEMO_2, DEMO_1], gap=cfg["gap"]
+        ).json()
+
+        a = AssertHandler()
+        a.eq(body["code"], 200, "业务码")
+        a.eq(body["data"]["cell"], 400, "方格边长取所有图的最大边")
+        a.eq((body["data"]["width"], body["data"]["height"]), (800, 800), "四宫格整体尺寸")
+
+        out = body["data"]["base64"]
+        a.eq(tuple(band["top"]), tuple(pixel_at(out, 600, 50)[:3]), "竖图上半段落在格子顶部")
+        a.eq(tuple(band["bottom"]), tuple(pixel_at(out, 600, 350)[:3]), "竖图下半段落在格子底部")
+        a.eq(tuple(band["top"]), tuple(pixel_at(out, 600, 195)[:3]), "分界线上方仍是上半段颜色")
+        a.eq(tuple(band["bottom"]), tuple(pixel_at(out, 600, 205)[:3]), "分界线下方的下半段颜色")
+        a.eq(pixel_at(out, 420, 100), pixel_at(out, 780, 100), "同一行左右同色，横向无偏移")
+        a.finish()
+
     @allure.story("拼图间距边界")
     @pytest.mark.parametrize("case", DATA["gap_cases"], ids=lambda c: c["case_name"])
     def test_compose_gap_boundary(self, api, case):
@@ -159,6 +189,23 @@ class TestExport:
         a.eq(body["code"], 200, "业务码")
         a.eq(body["data"]["format"], "JPEG", "导出格式")
         a.eq(body["data"]["mode"], "RGB", "JPEG 不支持 alpha，应转为 RGB")
+        a.finish()
+
+    @allure.story("PNG 与 JPG 导出尺寸一致")
+    def test_export_png_jpg_same_size(self, api):
+        """同一张不透明图分别导 PNG 与 JPG，响应尺寸与解码后的实际尺寸都保持一致"""
+        cfg = DATA["export_size_parity"]
+        results = {fmt: api.export(cfg["image_id"], fmt).json() for fmt in cfg["formats"]}
+
+        a = AssertHandler()
+        for fmt, body in results.items():
+            a.eq(body["code"], 200, f"{fmt} 导出业务码")
+        png, jpg = results["png"]["data"], results["jpg"]["data"]
+        a.eq((png["width"], png["height"]), tuple(cfg["expected"]), "PNG 响应尺寸")
+        a.eq((jpg["width"], jpg["height"]), tuple(cfg["expected"]), "JPG 响应尺寸")
+        a.eq(image_size(png["base64"]), image_size(jpg["base64"]), "两种格式解码后的实际尺寸一致")
+        a.eq(png["format"], "PNG", "PNG 导出格式")
+        a.eq(jpg["format"], "JPEG", "JPG 导出格式")
         a.finish()
 
     @allure.story("导出质量两端：1 与 100 的产物体积")
