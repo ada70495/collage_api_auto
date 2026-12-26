@@ -88,3 +88,15 @@ def is_grayscale(b64: str, samples: int = 20) -> bool:
 def differs_from(source_b64: str, target_b64: str) -> bool:
     """两张图是否存在像素差异"""
     return open_image(source_b64).convert("RGB").tobytes() != open_image(target_b64).convert("RGB").tobytes()
+
+
+def dark_pixel_count(b64: str, box) -> int:
+    """区域内的深色像素数（灰度 < 100），用于判断文字是否落在指定角落"""
+    region = open_image(b64).convert("L").crop(box)
+    return sum(region.histogram()[:100])
+
+
+def region_is_color(b64: str, box, color) -> bool:
+    """区域内是否全部为指定颜色，用于确认某角落没有多余内容"""
+    region = open_image(b64).convert("RGB").crop(box)
+    return set(region.getdata()) == {tuple(color)}

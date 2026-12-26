@@ -4,7 +4,7 @@
 技术栈：Python 3.13 + requests + pytest + PyYAML + Pillow + Allure + loguru，被测服务用 Flask + Pillow 起在本地。
 
 被测服务是仓库里的一个 Flask 应用（`mock_server/app.py`），13 个业务接口。图片处理是真的跑 Pillow，接口返回 PNG 的 base64；
-测试侧同样用 Pillow 解码产物，校验尺寸、像素、透明度、通道与格式，而不是只看业务码。当前 60 条用例。
+测试侧同样用 Pillow 解码产物，校验尺寸、像素、透明度、通道与格式，而不是只看业务码。当前 62 条用例。
 
 ## 环境要求
 
@@ -39,7 +39,7 @@ pip install -r requirements.txt
 | 路径 | 职责 |
 | --- | --- |
 | `api/collage_api.py` | 13 个接口的封装：上传、素材、六种编辑、拼图、导出，只拼参数不做断言 |
-| `common/image_lib.py` | 产物工具：生成纯色/图形/上下分色测试图、解码 base64、读尺寸、透明占比、像素、平均亮度、灰度判定、像素差异 |
+| `common/image_lib.py` | 产物工具：生成纯色/图形/上下分色测试图、解码 base64、读尺寸、透明占比、像素、平均亮度、灰度判定、像素差异、区域深色像素与区域纯色判定 |
 | `common/conf_handler.py` | 读 `config/env.yaml`，用 `config/env_local.yaml` 深度覆盖，产出 `config` 单例 |
 | `common/request_handler.py` | 请求封装：拼 URL、算签名、带 token、401 重登、记日志，产出 `client` 单例 |
 | `common/logger_handler.py` | loguru 初始化，输出到 `report/logs/collage_api_日期.log` |
@@ -73,7 +73,7 @@ pytest testcases/test_edit.py -k 抠图
 正常输出结尾：
 
 ```
-============================= 60 passed in 1.64s =============================
+============================= 62 passed in 1.98s =============================
 ```
 
 服务单独起时先确认它活着：
@@ -140,14 +140,14 @@ testcases/test_edit.py::test_cutout_removes_background
 | `TestFilter` | 6 | 五种滤镜逐个验证（灰度额外断言 R=G=B）、非法滤镜 |
 | `TestAdjust` | 7 | 亮度提升前后平均亮度对比、参数 0/200 边界与越界、非整数、三项全空 |
 | `TestBlur` | 4 | 半径 0 两次输出一致、半径 50 上限、51 越界 |
-| `TestText` | 7 | 叠加文字（尺寸不变 + 像素出现差异）、字号 12/72 与 11、21 字超长、空文字、非法位置 |
-| `TestBorder` | 4 | 宽度 10 时尺寸外扩 20、宽度 1/50 边界、0 非法 |
+| `TestText` | 8 | 叠加文字（尺寸不变 + 像素出现差异）、字号 12/72 与 11、21 字超长、空文字、非法位置、贴边落位与 8px 留白 |
+| `TestBorder` | 5 | 宽度 10 时尺寸外扩 20、宽度 1/50 边界、0 非法、边框与图片同色时尺寸与外扩区颜色 |
 | `TestBackground` | 2 | 透明图合成纯色（四角为底色、主体保留原色）、非法色值 |
 | `TestAsset` | 2 | 模板数量与槽位、贴纸数量 |
 | `TestCompose` | 11 | 横向两格、带间距、横向三格、四宫格（cell 取最大边）、四宫格竖图裁剪切点、数量不匹配、模板不存在、模板校验先于槽位、间距 0/20/21 |
 | `TestExport` | 6 | 导出 PNG 保留 RGBA、透明图导出 JPG 转 RGB、PNG 与 JPG 尺寸一致、非法格式、质量越界、质量 1 与 100 的产物体积对比 |
 
-合计 60 条。
+合计 62 条。
 
 ## 产物怎么校验
 
@@ -159,6 +159,7 @@ testcases/test_edit.py::test_cutout_removes_background
 | 透明占比 | `alpha_ratio(b64)` 返回 alpha=0 的像素比例 | 抠图应大于 0.3 |
 | 指定像素 | `pixel_at(b64, x, y)` 返回 RGBA 元组 | 抠图后圆心 alpha=255、四角 alpha=0；背景合成后四角为底色 |
 | 灰度判定 | `is_grayscale(b64)` 抽样比对 R=G=B | 灰度滤镜 |
+| 区域内容 | `dark_pixel_count(b64, box)` / `region_is_color(b64, box, color)` | 文字贴边落位与留白、边框外扩区颜色 |
 | 平均亮度 | `average_brightness(b64)` 返回 0-255 | 亮度调高后应变亮 |
 | 像素差异 | `differs_from(a, b)` 比对两张图的字节 | 文字叠加后画面必须变化；模糊半径 0 必须一致 |
 

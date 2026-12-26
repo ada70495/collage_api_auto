@@ -12,10 +12,12 @@ from common.assert_handler import AssertHandler
 from common.image_lib import (
     alpha_ratio,
     average_brightness,
+    dark_pixel_count,
     differs_from,
     image_size,
     is_grayscale,
     pixel_at,
+    region_is_color,
 )
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
@@ -27,6 +29,9 @@ DEMO_1 = "img_demo_1"        # 400x300 纯红
 DEMO_SHAPE = "img_demo_shape"  # 400x300 白底红圆
 DEMO_ALPHA = "img_demo_alpha"  # 200x200 透明底方块
 DEMO_DARK = "img_demo_dark"  # 400x300 深色底方块
+CORNER_BOX = (0, 0, 60, 60)  # 左上角取样区域
+EDGE = 8  # 文字与图片边缘的留白
+IMG_COLOR = (214, 69, 69)  # 演示图 img_demo_1 的底色
 
 
 @allure.feature("拼图工作台")
@@ -226,6 +231,41 @@ class TestText:
         a.contains(body["msg"], "不能为空", "错误提示")
         a.finish()
 
+    @allure.story("文字贴边落位")
+    def test_text_corner_positions(self, api):
+        """top-left 与 bottom-right 各自把文字画进对应角落，留白 8px，另一角保持纯色"""
+        color = IMG_COLOR
+        top = api.add_text(DEMO_1, "Hi", position="top-left", font_size=32).json()
+        bottom = api.add_text(DEMO_1, "Hi", position="bottom-right", font_size=32).json()
+        w, h = 400, 300
+
+        a = AssertHandler()
+        a.eq(top["code"], 200, "top-left 业务码")
+        a.eq(bottom["code"], 200, "bottom-right 业务码")
+        a.gt(dark_pixel_count(top["data"]["base64"], CORNER_BOX), 0, "top-left 左上角应出现文字")
+        a.eq(
+            region_is_color(top["data"]["base64"], (0, 0, EDGE, h), color),
+            True,
+            "top-left 文字距左边留白 8px",
+        )
+        a.eq(
+            region_is_color(top["data"]["base64"], (w - 60, h - 60, w, h), color),
+            True,
+            "top-left 右下角不应有文字",
+        )
+        a.gt(dark_pixel_count(bottom["data"]["base64"], (w - 60, h - 60, w, h)), 0, "bottom-right 右下角应出现文字")
+        a.eq(
+            region_is_color(bottom["data"]["base64"], (w - EDGE, 0, w, h), color),
+            True,
+            "bottom-right 文字距右边留白 8px",
+        )
+        a.eq(
+            region_is_color(bottom["data"]["base64"], CORNER_BOX, color),
+            True,
+            "bottom-right 左上角不应有文字",
+        )
+        a.finish()
+
     @allure.story("非法位置被拒")
     def test_text_invalid_position(self, api):
         body = api.add_text(DEMO_1, "Hi", position="middle").json()
@@ -247,6 +287,24 @@ class TestBorder:
         a.eq(body["code"], 200, "业务码")
         a.eq(body["data"]["width"], 420, "宽度增加 2 倍边框宽度")
         a.eq(body["data"]["height"], 320, "高度增加 2 倍边框宽度")
+        a.finish()
+
+    @allure.story("边框与图片同色")
+    def test_border_same_color_as_image(self, api):
+        """边框色与图片底色一致时边框仍按宽度外扩，四边像素就是该颜色"""
+        width = 12
+        body = api.border(DEMO_1, width=width, color="#D64545").json()
+        base64_img = body["data"]["base64"]
+        w, h = 400 + width * 2, 300 + width * 2
+
+        a = AssertHandler()
+        a.eq(body["code"], 200, "业务码")
+        a.eq(body["data"]["width"], w, "输出宽度 = 原宽 + 2*width")
+        a.eq(body["data"]["height"], h, "输出高度 = 原高 + 2*width")
+        a.eq(image_size(base64_img), (w, h), "产物尺寸")
+        a.eq(pixel_at(base64_img, 0, 0)[:3], IMG_COLOR, "左上外扩区为边框色")
+        a.eq(pixel_at(base64_img, w - 1, h - 1)[:3], IMG_COLOR, "右下外扩区为边框色")
+        a.eq(pixel_at(base64_img, 200, h - 1)[:3], IMG_COLOR, "底边外扩区为边框色")
         a.finish()
 
     @allure.story("边框宽度边界")
