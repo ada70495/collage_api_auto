@@ -1,8 +1,16 @@
 """图片上传：格式白名单、体积与像素上限、内容合法性"""
+import os
+
 import allure
+import yaml
 
 from common.assert_handler import AssertHandler
-from common.image_lib import make_image
+from common.image_lib import make_base64_of_length, make_image
+
+DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+
+with open(os.path.join(DATA_DIR, "collage_data.yaml"), "r", encoding="utf-8") as _f:
+    DATA = yaml.safe_load(_f)
 
 
 @allure.feature("拼图工作台")
@@ -64,4 +72,33 @@ class TestImageUpload:
         a = AssertHandler()
         a.eq(body["code"], 400, "业务码")
         a.contains(body["msg"], "4096", "错误提示")
+        a.finish()
+
+    @allure.story("上传准入：webp 格式与 4MB 体积边界")
+    def test_upload_webp_and_bytes_boundary(self, api):
+        """webp 在格式白名单内能解出图片；内容长度正好 4MB 放行，再多 4 个字符即被拦"""
+        webp_cfg = DATA["upload_webp"]
+        max_bytes = DATA["upload_limits"]["max_bytes"]
+
+        webp = api.upload(
+            "upload_webp",
+            make_image(webp_cfg["width"], webp_cfg["height"], fmt="WEBP"),
+            "webp",
+        ).json()
+        exact_content = make_base64_of_length(max_bytes)
+        over_content = make_base64_of_length(max_bytes + 4)
+        exact = api.upload("exact_4mb.png", exact_content, "png").json()
+        over = api.upload("over_4mb.png", over_content, "png").json()
+
+        a = AssertHandler()
+        a.eq(webp["code"], 200, "webp 业务码")
+        a.eq(webp["data"]["format"], webp_cfg["expect_format"], "webp 返回格式")
+        a.eq(webp["data"]["width"], webp_cfg["width"], "webp 返回宽度")
+        a.eq(webp["data"]["height"], webp_cfg["height"], "webp 返回高度")
+        a.eq(len(exact_content), max_bytes, "合法端内容长度")
+        a.eq(exact["code"], 200, "正好 4MB 应放行")
+        a.eq(exact["data"]["width"], 40, "放行时仍能解析出图片宽度")
+        a.eq(len(over_content), max_bytes + 4, "越界端内容长度")
+        a.eq(over["code"], 400, "超过 4MB 应被拦")
+        a.contains(over["msg"], "4MB", "错误提示")
         a.finish()

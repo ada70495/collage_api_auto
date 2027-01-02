@@ -39,6 +39,22 @@ def to_base64(img, fmt="PNG") -> str:
     return base64.b64encode(buf.getvalue()).decode()
 
 
+def make_base64_of_length(target_len: int, width: int = 40, height: int = 30) -> str:
+    """生成指定长度的 base64 图片内容：短的部分用 'A' 补齐，解码后是图片尾部的多余空字节"""
+    img = Image.new("RGB", (width, height), (214, 69, 69))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    raw = buf.getvalue()
+    while len(raw) % 3:  # 字节数是 3 的倍数时 base64 不带 '=' 补位，尾部才能继续追加
+        raw += b"\x00"
+    b64 = base64.b64encode(raw).decode()
+    if len(b64) > target_len:
+        raise ValueError(f"目标长度 {target_len} 小于图片本身的 base64 长度 {len(b64)}")
+    padding = target_len - len(b64)
+    padding -= padding % 4
+    return b64 + "A" * padding
+
+
 def open_image(b64: str) -> Image.Image:
     """把响应里的 base64 还原成 PIL 图片"""
     return Image.open(io.BytesIO(base64.b64decode(b64)))

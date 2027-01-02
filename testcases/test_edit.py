@@ -136,6 +136,35 @@ class TestFilter:
         a.contains(body["msg"], "不支持", "错误提示")
         a.finish()
 
+    @allure.story("滤镜后再调整的串联结果")
+    def test_filter_then_adjust_chain(self, api):
+        """灰度产物再提亮：仍为灰度、比只做灰度更亮，且与「只灰度」「只提亮」两个单步产物都不同"""
+        cfg = DATA["filter_then_adjust"]
+        gray = api.apply_filter(DEMO_1, cfg["filter"]).json()
+        brighten_only = api.adjust(DEMO_1, brightness=cfg["brightness"]).json()
+        chained = api.adjust(gray["data"]["image_id"], brightness=cfg["brightness"]).json()
+
+        gray_only_b64 = gray["data"]["base64"]
+        chained_b64 = chained["data"]["base64"]
+
+        a = AssertHandler()
+        a.eq(gray["code"], 200, "灰度滤镜业务码")
+        a.eq(chained["code"], 200, "灰度后再提亮业务码")
+        a.eq(image_size(chained_b64), tuple(cfg["size"]), "串联后尺寸不变")
+        a.eq(is_grayscale(chained_b64), True, "提亮不破坏灰度")
+        a.eq(
+            average_brightness(chained_b64) > average_brightness(gray_only_b64),
+            True,
+            "串联结果应比只做灰度更亮",
+        )
+        a.eq(differs_from(chained_b64, gray_only_b64), True, "串联结果与只做灰度不同")
+        a.eq(
+            differs_from(chained_b64, brighten_only["data"]["base64"]),
+            True,
+            "串联结果与只做提亮不同",
+        )
+        a.finish()
+
 
 @allure.feature("拼图工作台")
 class TestAdjust:

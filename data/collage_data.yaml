@@ -127,3 +127,20 @@ export_size_parity:
   image_id: "img_demo_1"
   expected: [400, 300]
   formats: ["png", "jpg"]
+
+# 上传限制：单边像素上限与内容体积上限（按 base64 字符串长度计）
+upload_limits:
+  max_edge: 4096
+  max_bytes: 4194304
+
+# webp 上传：格式白名单里已有 webp，需要验证能真正解出图片
+upload_webp:
+  width: 300
+  height: 200
+  expect_format: "WEBP"
+
+# 滤镜后再调整：先灰度再提亮，产物仍为灰度且比只做灰度更亮
+filter_then_adjust:
+  filter: "grayscale"
+  brightness: 150
+  size: [400, 300]
